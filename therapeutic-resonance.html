@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Therapeutic Resonance</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=DM+Mono:wght@300;400&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --border: rgba(255,255,255,0.06);
+    --text: #c8c8d4;
+    --text-dim: #5a5a6e;
+    --accent: #7e9ba0;
+    --accent-warm: #a08060;
+    --bloom: #d4c0a0;
+    --mute: #8b3a3a;
+    --glow: rgba(126, 155, 160, 0.15);
+    --font-display: 'Cormorant Garamond', Georgia, serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(126,155,160,0.04) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .container {
+    width: 380px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 0 0 28px 0;
+  }
+
+  .status-ring {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    position: relative;
+    flex-shrink: 0;
+    transition: border-color 1s ease;
+  }
+
+  .status-ring::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    background: transparent;
+    transition: background 1s ease, box-shadow 1s ease;
+  }
+
+  .status-ring.listening {
+    border-color: rgba(126,155,160,0.4);
+  }
+  .status-ring.listening::before {
+    background: rgba(126,155,160,0.12);
+    box-shadow: 0 0 12px rgba(126,155,160,0.2);
+  }
+
+  .status-ring.pitched {
+    border-color: rgba(126,155,160,0.7);
+    animation: ring-pulse 2s ease-in-out infinite;
+  }
+  .status-ring.pitched::before {
+    background: rgba(126,155,160,0.25);
+    box-shadow: 0 0 16px rgba(126,155,160,0.3);
+  }
+
+  .status-ring.blooming {
+    border-color: rgba(212,192,160,0.9);
+    animation: bloom-pulse 1.5s ease-in-out infinite;
+  }
+  .status-ring.blooming::before {
+    background: rgba(212,192,160,0.35);
+    box-shadow: 0 0 24px rgba(212,192,160,0.5);
+  }
+
+  @keyframes ring-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  @keyframes bloom-pulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 24px rgba(212,192,160,0.5); }
+    50% { opacity: 0.8; box-shadow: 0 0 40px rgba(212,192,160,0.7); }
+  }
+
+  .title-block {
+    flex: 1;
+  }
+
+  .title {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 300;
+    letter-spacing: 0.15em;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .subtitle {
+    color: var(--text-dim);
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-top: 5px;
+  }
+
+  /* Start Screen */
+  #start-screen {
+    text-align: center;
+    padding: 40px 0;
+  }
+
+  .start-copy {
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-style: italic;
+    color: var(--text-dim);
+    line-height: 1.7;
+    margin-bottom: 32px;
+    max-width: 280px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .start-btn {
+    background: transparent;
+    border: 1px solid rgba(126,155,160,0.3);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 14px 32px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+
+  .start-btn:hover {
+    border-color: rgba(126,155,160,0.7);
+    background: rgba(126,155,160,0.06);
+    color: #b0c8cc;
+  }
+
+  /* Main Interface */
+  #main-interface { display: none; flex-direction: column; gap: 24px; }
+  #main-interface.visible { display: flex; }
+
+  /* Fader */
+  .fader-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .section-label {
+    color: var(--text-dim);
+    font-size: 9px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+  }
+
+  .fader-track {
+    position: relative;
+    height: 6px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+
+  .fader-fill {
+    height: 100%;
+    background: linear-gradient(90deg, rgba(126,155,160,0.3), rgba(126,155,160,0.7));
+    transition: width 0.05s linear;
+    pointer-events: none;
+  }
+
+  .fader-thumb {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 18px;
+    height: 18px;
+    border: 1px solid rgba(126,155,160,0.6);
+    background: var(--surface);
+    border-radius: 50%;
+    cursor: grab;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .fader-thumb:hover, .fader-thumb.dragging {
+    border-color: var(--accent);
+    box-shadow: 0 0 12px rgba(126,155,160,0.3);
+    cursor: grabbing;
+  }
+
+  .fader-value {
+    color: var(--accent);
+    font-size: 10px;
+    text-align: right;
+  }
+
+  /* Memory bar */
+  .memory-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .memory-bar-container {
+    display: flex;
+    gap: 3px;
+  }
+
+  .memory-cell {
+    flex: 1;
+    height: 3px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    transition: background 1s ease;
+  }
+
+  .memory-cell.filled {
+    background: rgba(160,128,96,0.35);
+    border-color: rgba(160,128,96,0.4);
+  }
+
+  .memory-cell.active {
+    background: rgba(160,128,96,0.7);
+    border-color: rgba(160,128,96,0.8);
+    animation: memory-flicker 3s ease-in-out infinite;
+  }
+
+  @keyframes memory-flicker {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  /* Buttons row */
+  .buttons-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .btn {
+    padding: 18px 12px;
+    border: 1px solid var(--border);
+    background: transparent;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    color: var(--text-dim);
+    user-select: none;
+  }
+
+  .btn:hover {
+    background: rgba(255,255,255,0.03);
+  }
+
+  .btn-bloom {
+    border-color: rgba(212,192,160,0.2);
+    color: rgba(212,192,160,0.5);
+  }
+
+  .btn-bloom:hover {
+    border-color: rgba(212,192,160,0.5);
+    color: var(--bloom);
+    background: rgba(212,192,160,0.05);
+  }
+
+  .btn-bloom.active {
+    border-color: rgba(212,192,160,0.8);
+    color: var(--bloom);
+    background: rgba(212,192,160,0.08);
+    box-shadow: 0 0 20px rgba(212,192,160,0.15);
+  }
+
+  .btn-ir {
+    border-color: var(--border);
+  }
+
+  .btn-ir.mode-held {
+    border-color: rgba(126,155,160,0.4);
+    color: var(--accent);
+  }
+
+  /* Mute */
+  .btn-mute {
+    border-color: rgba(139,58,58,0.3);
+    color: rgba(139,58,58,0.5);
+    grid-column: 1 / -1;
+    padding: 14px;
+  }
+
+  .btn-mute:hover {
+    border-color: rgba(139,58,58,0.7);
+    color: #c05050;
+    background: rgba(139,58,58,0.05);
+  }
+
+  .btn-mute.active {
+    border-color: rgba(139,58,58,0.9);
+    color: #e06060;
+    background: rgba(139,58,58,0.1);
+    box-shadow: 0 0 16px rgba(139,58,58,0.2);
+  }
+
+  /* Diagnostics */
+  .diagnostics {
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+
+  .diag-item {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .diag-label {
+    font-size: 8px;
+    letter-spacing: 0.2em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .diag-value {
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  /* Waveform */
+  .waveform-container {
+    height: 36px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  canvas#waveform {
+    width: 100%;
+    height: 100%;
+    opacity: 0.4;
+  }
+
+  /* Session time */
+  .session-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 4px;
+  }
+
+  .session-time {
+    color: var(--text-dim);
+    font-size: 9px;
+  }
+
+  .pitch-note {
+    color: var(--accent);
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-style: italic;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div class="status-ring" id="statusRing"></div>
+    <div class="title-block">
+      <div class="title">Therapeutic Resonance</div>
+      <div class="subtitle">Live Harmonic Attunement</div>
+    </div>
+  </div>
+
+  <div id="start-screen">
+    <div class="start-copy">
+      The room listens.<br>
+      What is heard is held.<br>
+      What is held is transformed.
+    </div>
+    <button class="start-btn" onclick="initAudio()">Begin Session</button>
+  </div>
+
+  <div id="main-interface">
+
+    <div class="waveform-container">
+      <canvas id="waveform"></canvas>
+    </div>
+
+    <div class="session-bar">
+      <div class="session-time" id="sessionTime">00:00</div>
+      <div class="pitch-note" id="pitchNote">—</div>
+    </div>
+
+    <div class="fader-section">
+      <div class="section-label">Presence</div>
+      <div class="fader-track" id="faderTrack">
+        <div class="fader-fill" id="faderFill" style="width:60%"></div>
+        <div class="fader-thumb" id="faderThumb" style="left:60%"></div>
+      </div>
+      <div class="fader-value" id="faderValue">60%</div>
+    </div>
+
+    <div class="memory-section">
+      <div class="section-label">Acoustic Memory — <span id="snapshotCount">0</span> / 20 traces</div>
+      <div class="memory-bar-container" id="memoryBar"></div>
+    </div>
+
+    <div class="buttons-row">
+      <button class="btn btn-bloom" id="bloomBtn"
+        onmousedown="bloomStart()" onmouseup="bloomEnd()"
+        ontouchstart="bloomStart()" ontouchend="bloomEnd()">
+        Bloom
+      </button>
+      <button class="btn btn-ir" id="irBtn" onclick="toggleIR()">
+        IR: Intimate
+      </button>
+    </div>
+
+    <div class="buttons-row">
+      <button class="btn btn-mute" id="muteBtn" onclick="toggleMute()">
+        ■ Mute
+      </button>
+    </div>
+
+    <div class="diagnostics">
+      <div class="diag-item">
+        <div class="diag-label">Pitch</div>
+        <div class="diag-value" id="diagHz">— Hz</div>
+      </div>
+      <div class="diag-item">
+        <div class="diag-label">RMS</div>
+        <div class="diag-value" id="diagRMS">—</div>
+      </div>
+      <div class="diag-item">
+        <div class="diag-label">Confidence</div>
+        <div class="diag-value" id="diagConf">—</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// THERAPEUTIC RESONANCE — Audio Engine
+// ─────────────────────────────────────────────
+
+let audioCtx, micStream, analyserNode, scriptProcessor;
+let masterGain, limiterNode;
+let harmonicGains = [], harmonicOscs = [];
+let presenceOsc, presenceGain;
+let reverbNode, reverbGainNode;
+let memoryMasterGain, bloomTargetGain;
+let snapshots = [];
+let snapshotSources = [];
+let isMuted = false;
+let isBloom = false;
+let presenceLevel = 0.6;
+let irMode = 'intimate';
+let sessionStart;
+let sessionInterval;
+let pitchHistory = [];
+let smoothedPitch = 0;
+let lastSnapshotTime = 0;
+let memoryBuffer = [];
+const MAX_SNAPSHOTS = 20;
+const SNAPSHOT_INTERVAL = 30; // seconds
+const HARMONIC_LEVELS = [-24, -30, -36, -42]; // dBFS
+const HARMONIC_RATIOS = [1, 2, 3, 5];
+
+// Memory buffer for capturing
+let memoryRecordBuffer = [];
+let memoryRecordLength = 3; // seconds to capture
+let isRecordingSnapshot = false;
+let snapshotRecorded = [];
+let recordedBuffers = [];
+
+function dbToGain(db) {
+  return Math.pow(10, db / 20);
+}
+
+function noteFromFreq(freq) {
+  const notes = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const midi = Math.round(12 * Math.log2(freq / 440) + 69);
+  if (midi < 0 || midi > 127) return '—';
+  return notes[midi % 12] + Math.floor(midi / 12 - 1);
+}
+
+// McLeod Pitch Method (simplified autocorrelation)
+function detectPitch(buffer, sampleRate) {
+  const SIZE = buffer.length;
+  const MAX_SAMPLES = Math.floor(SIZE / 2);
+  let bestOffset = -1;
+  let bestCorrelation = 0;
+  let rms = 0;
+  let foundGoodCorrelation = false;
+  let correlations = new Array(MAX_SAMPLES);
+
+  for (let i = 0; i < SIZE; i++) rms += buffer[i] * buffer[i];
+  rms = Math.sqrt(rms / SIZE);
+  if (rms < 0.005) return { pitch: -1, confidence: 0, rms };
+
+  let lastCorrelation = 1;
+  for (let offset = 0; offset < MAX_SAMPLES; offset++) {
+    let correlation = 0;
+    for (let i = 0; i < MAX_SAMPLES; i++) {
+      correlation += Math.abs((buffer[i]) - (buffer[i + offset]));
+    }
+    correlation = 1 - (correlation / MAX_SAMPLES);
+    correlations[offset] = correlation;
+    if ((correlation > 0.9) && (correlation > lastCorrelation)) {
+      foundGoodCorrelation = true;
+      if (correlation > bestCorrelation) {
+        bestCorrelation = correlation;
+        bestOffset = offset;
+      }
+    } else if (foundGoodCorrelation) {
+      let shift = (correlations[bestOffset + 1] - correlations[bestOffset - 1]) / correlations[bestOffset];
+      return {
+        pitch: sampleRate / (bestOffset + (8 * shift)),
+        confidence: bestCorrelation,
+        rms
+      };
+    }
+    lastCorrelation = correlation;
+  }
+  if (bestCorrelation > 0.01) return { pitch: sampleRate / bestOffset, confidence: bestCorrelation, rms };
+  return { pitch: -1, confidence: 0, rms };
+}
+
+function generateImpulseResponse(ctx, duration, decay, irType) {
+  const sampleRate = ctx.sampleRate;
+  const length = sampleRate * duration;
+  const impulse = ctx.createBuffer(2, length, sampleRate);
+
+  for (let channel = 0; channel < 2; channel++) {
+    const channelData = impulse.getChannelData(channel);
+    for (let i = 0; i < length; i++) {
+      let n = (i / length);
+      let envelope;
+      if (irType === 'intimate') {
+        // Dense early reflections, quick decay
+        envelope = Math.pow(1 - n, decay) * (1 + 2 * Math.exp(-n * 8));
+      } else {
+        // Held: slower decay, more diffuse
+        envelope = Math.pow(1 - n, decay * 0.6) * (1 + Math.exp(-n * 3));
+      }
+      channelData[i] = (Math.random() * 2 - 1) * envelope;
+    }
+  }
+  return impulse;
+}
+
+async function initAudio() {
+  document.getElementById('start-screen').style.display = 'none';
+  document.getElementById('main-interface').classList.add('visible');
+
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
+
+  // Master output chain
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = presenceLevel;
+
+  limiterNode = audioCtx.createDynamicsCompressor();
+  limiterNode.threshold.value = -6;
+  limiterNode.knee.value = 0;
+  limiterNode.ratio.value = 20;
+  limiterNode.attack.value = 0.001;
+  limiterNode.release.value = 0.1;
+
+  masterGain.connect(limiterNode);
+  limiterNode.connect(audioCtx.destination);
+
+  // Memory master
+  memoryMasterGain = audioCtx.createGain();
+  memoryMasterGain.gain.value = dbToGain(-32);
+  memoryMasterGain.connect(masterGain);
+
+  // Reverb
+  reverbNode = audioCtx.createConvolver();
+  reverbNode.buffer = generateImpulseResponse(audioCtx, 1.8, 3.5, 'intimate');
+  reverbGainNode = audioCtx.createGain();
+  reverbGainNode.gain.value = 0.7;
+  reverbNode.connect(reverbGainNode);
+  reverbGainNode.connect(masterGain);
+
+  // Presence layer (sub warmth)
+  presenceOsc = audioCtx.createOscillator();
+  presenceOsc.type = 'sine';
+  presenceOsc.frequency.value = 62;
+  presenceGain = audioCtx.createGain();
+  presenceGain.gain.value = 0;
+  const presenceFilter = audioCtx.createBiquadFilter();
+  presenceFilter.type = 'lowpass';
+  presenceFilter.frequency.value = 120;
+  presenceOsc.connect(presenceFilter);
+  presenceFilter.connect(presenceGain);
+  presenceGain.connect(masterGain);
+  presenceOsc.start();
+
+  // Harmonic oscillators
+  HARMONIC_RATIOS.forEach((ratio, i) => {
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = 0;
+    const g = audioCtx.createGain();
+    g.gain.value = 0;
+    const detune = (Math.random() * 4 - 2); // ±2 cents
+    osc.detune.value = detune;
+    osc.connect(g);
+    g.connect(reverbNode);
+    g.connect(masterGain);
+    osc.start();
+    harmonicOscs.push(osc);
+    harmonicGains.push(g);
+  });
+
+  // Microphone
+  micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+  const source = audioCtx.createMediaStreamSource(micStream);
+
+  analyserNode = audioCtx.createAnalyser();
+  analyserNode.fftSize = 2048;
+  source.connect(analyserNode);
+
+  // Waveform canvas
+  const canvas = document.getElementById('waveform');
+  canvas.width = canvas.offsetWidth * window.devicePixelRatio;
+  canvas.height = canvas.offsetHeight * window.devicePixelRatio;
+
+  const bufferLength = analyserNode.fftSize;
+  const dataArray = new Float32Array(bufferLength);
+
+  // Memory capture buffer
+  const captureNode = audioCtx.createScriptProcessor(4096, 1, 1);
+  source.connect(captureNode);
+  captureNode.connect(audioCtx.createGain()); // prevent garbage collect
+  captureNode.onaudioprocess = (e) => {
+    if (isRecordingSnapshot) {
+      const chunk = new Float32Array(e.inputBuffer.getChannelData(0));
+      memoryRecordBuffer.push(chunk);
+    }
+  };
+
+  // Session timer
+  sessionStart = Date.now();
+  sessionInterval = setInterval(updateSession, 1000);
+
+  // Init memory bar
+  const memBar = document.getElementById('memoryBar');
+  for (let i = 0; i < MAX_SNAPSHOTS; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'memory-cell';
+    cell.id = `mc-${i}`;
+    memBar.appendChild(cell);
+  }
+
+  // Main analysis loop
+  function analyze() {
+    requestAnimationFrame(analyze);
+    analyserNode.getFloatTimeDomainData(dataArray);
+
+    const { pitch, confidence, rms } = detectPitch(dataArray, audioCtx.sampleRate);
+
+    // Update diagnostics
+    document.getElementById('diagRMS').textContent = rms ? (20 * Math.log10(rms + 1e-9)).toFixed(1) + ' dB' : '—';
+    document.getElementById('diagConf').textContent = confidence ? (confidence * 100).toFixed(0) + '%' : '—';
+
+    const ring = document.getElementById('statusRing');
+
+    if (pitch > 80 && pitch < 400 && confidence > 0.85) {
+      // Smooth pitch
+      pitchHistory.push(pitch);
+      if (pitchHistory.length > 5) pitchHistory.shift();
+      smoothedPitch = pitchHistory.reduce((a, b) => a + b) / pitchHistory.length;
+
+      document.getElementById('diagHz').textContent = smoothedPitch.toFixed(1) + ' Hz';
+      document.getElementById('pitchNote').textContent = noteFromFreq(smoothedPitch);
+
+      // Update harmonics
+      HARMONIC_RATIOS.forEach((ratio, i) => {
+        const targetFreq = smoothedPitch * ratio;
+        harmonicOscs[i].frequency.setTargetAtTime(targetFreq, audioCtx.currentTime, 0.3);
+        const targetGain = dbToGain(HARMONIC_LEVELS[i]);
+        harmonicGains[i].gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.8);
+      });
+
+      // Presence layer
+      presenceGain.gain.setTargetAtTime(dbToGain(-36), audioCtx.currentTime, 1.5);
+
+      if (!isBloom) ring.className = 'status-ring pitched';
+    } else {
+      // Fade harmonics if no voice
+      if (rms < 0.005) {
+        harmonicGains.forEach(g => {
+          g.gain.setTargetAtTime(0, audioCtx.currentTime, 2.0);
+        });
+        presenceGain.gain.setTargetAtTime(0, audioCtx.currentTime, 3.0);
+        if (!isBloom) ring.className = 'status-ring';
+      } else {
+        if (!isBloom) ring.className = 'status-ring listening';
+      }
+      document.getElementById('diagHz').textContent = '— Hz';
+      document.getElementById('pitchNote').textContent = rms > 0.005 ? '~' : '—';
+    }
+
+    // Draw waveform
+    drawWaveform(canvas, dataArray);
+  }
+
+  analyze();
+  initFader();
+  updateStatus();
+}
+
+function drawWaveform(canvas, dataArray) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(126,155,160,0.5)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  const sliceWidth = w / dataArray.length;
+  let x = 0;
+  for (let i = 0; i < dataArray.length; i++) {
+    const y = ((dataArray[i] + 1) / 2) * h;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+    x += sliceWidth;
+  }
+  ctx.stroke();
+}
+
+function updateSession() {
+  if (!sessionStart) return;
+  const elapsed = Math.floor((Date.now() - sessionStart) / 1000);
+  const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
+  const secs = String(elapsed % 60).padStart(2, '0');
+  document.getElementById('sessionTime').textContent = `${mins}:${secs}`;
+
+  // Trigger snapshot
+  if (elapsed - lastSnapshotTime >= SNAPSHOT_INTERVAL && recordedBuffers.length < MAX_SNAPSHOTS) {
+    captureSnapshot();
+    lastSnapshotTime = elapsed;
+  }
+}
+
+function captureSnapshot() {
+  if (!audioCtx) return;
+  isRecordingSnapshot = true;
+  memoryRecordBuffer = [];
+
+  const captureSeconds = 3;
+  setTimeout(() => {
+    isRecordingSnapshot = false;
+    if (memoryRecordBuffer.length === 0) return;
+
+    // Flatten buffer chunks
+    const totalLength = memoryRecordBuffer.reduce((acc, chunk) => acc + chunk.length, 0);
+    const flatBuffer = new Float32Array(totalLength);
+    let offset = 0;
+    memoryRecordBuffer.forEach(chunk => {
+      flatBuffer.set(chunk, offset);
+      offset += chunk.length;
+    });
+
+    const audioBuffer = audioCtx.createBuffer(1, flatBuffer.length, audioCtx.sampleRate);
+    audioBuffer.getChannelData(0).set(flatBuffer);
+    recordedBuffers.push(audioBuffer);
+
+    const idx = recordedBuffers.length - 1;
+    document.getElementById('snapshotCount').textContent = recordedBuffers.length;
+
+    const cell = document.getElementById(`mc-${idx}`);
+    if (cell) {
+      cell.classList.add('active');
+      setTimeout(() => cell.classList.remove('active'), 3000);
+      cell.classList.add('filled');
+    }
+
+    // Start playing this snapshot
+    playSnapshot(audioBuffer, idx);
+
+  }, captureSeconds * 1000);
+}
+
+function playSnapshot(buffer, idx) {
+  if (!audioCtx) return;
+
+  // Pitch shift down 2–5 semitones via playback rate
+  const semitones = -(2 + Math.random() * 3);
+  const playbackRate = Math.pow(2, semitones / 12);
+
+  // Gain envelope
+  const snapshotGain = audioCtx.createGain();
+  snapshotGain.gain.value = 0;
+
+  const loopFilter = audioCtx.createBiquadFilter();
+  loopFilter.type = 'lowpass';
+  loopFilter.frequency.value = 800;
+
+  snapshotGain.connect(loopFilter);
+  loopFilter.connect(memoryMasterGain);
+
+  function startLoop() {
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = playbackRate;
+    source.loop = false;
+    source.connect(snapshotGain);
+
+    // Fade in
+    snapshotGain.gain.setTargetAtTime(1.0, audioCtx.currentTime, 4);
+    source.start();
+    source.onended = () => {
+      // Wait a random offset then replay
+      const delay = 10 + Math.random() * 20;
+      setTimeout(startLoop, delay * 1000);
+    };
+  }
+
+  startLoop();
+}
+
+// Bloom
+function bloomStart() {
+  isBloom = true;
+  document.getElementById('bloomBtn').classList.add('active');
+  document.getElementById('statusRing').className = 'status-ring blooming';
+  if (memoryMasterGain) {
+    memoryMasterGain.gain.setTargetAtTime(dbToGain(-12), audioCtx.currentTime, 8);
+  }
+}
+
+function bloomEnd() {
+  isBloom = false;
+  document.getElementById('bloomBtn').classList.remove('active');
+  document.getElementById('statusRing').className = 'status-ring listening';
+  if (memoryMasterGain) {
+    memoryMasterGain.gain.setTargetAtTime(dbToGain(-32), audioCtx.currentTime, 6);
+  }
+}
+
+// IR toggle
+function toggleIR() {
+  irMode = irMode === 'intimate' ? 'held' : 'intimate';
+  const btn = document.getElementById('irBtn');
+  if (irMode === 'held') {
+    btn.textContent = 'IR: Held';
+    btn.classList.add('mode-held');
+    reverbNode.buffer = generateImpulseResponse(audioCtx, 2.8, 2.2, 'held');
+  } else {
+    btn.textContent = 'IR: Intimate';
+    btn.classList.remove('mode-held');
+    reverbNode.buffer = generateImpulseResponse(audioCtx, 1.8, 3.5, 'intimate');
+  }
+}
+
+// Mute
+function toggleMute() {
+  isMuted = !isMuted;
+  const btn = document.getElementById('muteBtn');
+  if (isMuted) {
+    masterGain.gain.setValueAtTime(0, audioCtx.currentTime);
+    btn.classList.add('active');
+    btn.textContent = '● MUTED';
+  } else {
+    masterGain.gain.setValueAtTime(presenceLevel, audioCtx.currentTime);
+    btn.classList.remove('active');
+    btn.textContent = '■ Mute';
+  }
+}
+
+// Fader
+function initFader() {
+  const track = document.getElementById('faderTrack');
+  const thumb = document.getElementById('faderThumb');
+  const fill = document.getElementById('faderFill');
+  const valueEl = document.getElementById('faderValue');
+  let dragging = false;
+
+  function setFader(pct) {
+    pct = Math.max(0, Math.min(1, pct));
+    presenceLevel = pct;
+    fill.style.width = (pct * 100) + '%';
+    thumb.style.left = (pct * 100) + '%';
+    valueEl.textContent = Math.round(pct * 100) + '%';
+    if (masterGain && !isMuted) {
+      masterGain.gain.setTargetAtTime(pct, audioCtx.currentTime, 0.05);
+    }
+  }
+
+  function getPct(e) {
+    const rect = track.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    return (clientX - rect.left) / rect.width;
+  }
+
+  track.addEventListener('mousedown', e => { dragging = true; thumb.classList.add('dragging'); setFader(getPct(e)); });
+  track.addEventListener('touchstart', e => { dragging = true; setFader(getPct(e)); }, { passive: true });
+  window.addEventListener('mousemove', e => { if (dragging) setFader(getPct(e)); });
+  window.addEventListener('touchmove', e => { if (dragging) setFader(getPct(e)); }, { passive: true });
+  window.addEventListener('mouseup', () => { dragging = false; thumb.classList.remove('dragging'); });
+  window.addEventListener('touchend', () => { dragging = false; });
+}
+
+function updateStatus() {
+  // Keep audio context alive
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  setTimeout(updateStatus, 2000);
+}
+</script>
+</body>
+</html>
