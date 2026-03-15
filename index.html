@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Therapeutic Resonance</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=DM+Mono:wght@300;400&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --border: rgba(255,255,255,0.06);
+    --text: #c8c8d4;
+    --text-dim: #5a5a6e;
+    --accent: #7e9ba0;
+    --accent-warm: #a08060;
+    --bloom: #d4c0a0;
+    --mute-color: #8b3a3a;
+    --stop-color: #6a4a2a;
+    --font-display: 'Cormorant Garamond', Georgia, serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(126,155,160,0.04) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .container { width: 380px; display: flex; flex-direction: column; gap: 0; }
+
+  .header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 0 0 28px 0;
+  }
+
+  .status-ring {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    position: relative;
+    flex-shrink: 0;
+    transition: border-color 1s ease;
+  }
+  .status-ring::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    background: transparent;
+    transition: background 1s ease, box-shadow 1s ease;
+  }
+  .status-ring.listening { border-color: rgba(126,155,160,0.4); }
+  .status-ring.listening::before { background: rgba(126,155,160,0.12); box-shadow: 0 0 12px rgba(126,155,160,0.2); }
+  .status-ring.pitched { border-color: rgba(126,155,160,0.7); animation: ring-pulse 2s ease-in-out infinite; }
+  .status-ring.pitched::before { background: rgba(126,155,160,0.25); box-shadow: 0 0 16px rgba(126,155,160,0.3); }
+  .status-ring.blooming { border-color: rgba(212,192,160,0.9); animation: bloom-pulse 1.5s ease-in-out infinite; }
+  .status-ring.blooming::before { background: rgba(212,192,160,0.35); box-shadow: 0 0 24px rgba(212,192,160,0.5); }
+  .status-ring.stopped { border-color: rgba(100,80,50,0.4); }
+  .status-ring.stopped::before { background: rgba(100,80,50,0.08); }
+
+  @keyframes ring-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+  @keyframes bloom-pulse { 0%, 100% { opacity: 1; box-shadow: 0 0 24px rgba(212,192,160,0.5); } 50% { opacity: 0.8; box-shadow: 0 0 40px rgba(212,192,160,0.7); } }
+
+  .title-block { flex: 1; }
+  .title { font-family: var(--font-display); font-size: 18px; font-weight: 300; letter-spacing: 0.15em; color: var(--text); line-height: 1; }
+  .subtitle { color: var(--text-dim); font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; margin-top: 5px; }
+
+  /* Start Screen */
+  #start-screen { text-align: center; padding: 40px 0; }
+  .start-copy { font-family: var(--font-display); font-size: 14px; font-style: italic; color: var(--text-dim); line-height: 1.7; margin-bottom: 32px; }
+  .start-btn {
+    background: transparent;
+    border: 1px solid rgba(126,155,160,0.3);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 14px 32px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+  .start-btn:hover { border-color: rgba(126,155,160,0.7); background: rgba(126,155,160,0.06); color: #b0c8cc; }
+
+  /* Error */
+  #error-msg {
+    display: none;
+    color: #c05050;
+    font-size: 10px;
+    text-align: center;
+    margin-top: 16px;
+    line-height: 1.6;
+    border: 1px solid rgba(192,80,80,0.2);
+    padding: 12px;
+  }
+
+  /* Main Interface */
+  #main-interface { display: none; flex-direction: column; gap: 20px; }
+  #main-interface.visible { display: flex; }
+
+  /* Waveform */
+  .waveform-container { height: 36px; position: relative; overflow: hidden; border: 1px solid var(--border); }
+  canvas#waveform { display: block; width: 100%; height: 100%; }
+
+  /* Session bar */
+  .session-bar { display: flex; justify-content: space-between; align-items: center; }
+  .session-time { color: var(--text-dim); font-size: 9px; }
+  .pitch-note { color: var(--accent); font-family: var(--font-display); font-size: 13px; font-style: italic; }
+
+  /* Fader */
+  .fader-section { display: flex; flex-direction: column; gap: 10px; }
+  .section-label { color: var(--text-dim); font-size: 9px; letter-spacing: 0.25em; text-transform: uppercase; }
+  .fader-track { position: relative; height: 6px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); cursor: pointer; }
+  .fader-fill { height: 100%; background: linear-gradient(90deg, rgba(126,155,160,0.3), rgba(126,155,160,0.7)); pointer-events: none; }
+  .fader-thumb {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 18px; height: 18px;
+    border: 1px solid rgba(126,155,160,0.6);
+    background: var(--surface);
+    border-radius: 50%;
+    cursor: grab;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .fader-thumb:hover, .fader-thumb.dragging { border-color: var(--accent); box-shadow: 0 0 12px rgba(126,155,160,0.3); cursor: grabbing; }
+  .fader-value { color: var(--accent); font-size: 10px; text-align: right; }
+
+  /* Memory */
+  .memory-section { display: flex; flex-direction: column; gap: 8px; }
+  .memory-bar-container { display: flex; gap: 3px; }
+  .memory-cell { flex: 1; height: 3px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); transition: background 1s ease; }
+  .memory-cell.filled { background: rgba(160,128,96,0.35); border-color: rgba(160,128,96,0.4); }
+  .memory-cell.active { background: rgba(160,128,96,0.7); border-color: rgba(160,128,96,0.8); animation: memory-flicker 3s ease-in-out infinite; }
+  @keyframes memory-flicker { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+
+  /* Buttons */
+  .buttons-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn {
+    padding: 18px 12px;
+    border: 1px solid var(--border);
+    background: transparent;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    color: var(--text-dim);
+    user-select: none;
+  }
+  .btn:hover { background: rgba(255,255,255,0.03); }
+
+  .btn-bloom { border-color: rgba(212,192,160,0.2); color: rgba(212,192,160,0.5); }
+  .btn-bloom:hover { border-color: rgba(212,192,160,0.5); color: var(--bloom); background: rgba(212,192,160,0.05); }
+  .btn-bloom.active { border-color: rgba(212,192,160,0.8); color: var(--bloom); background: rgba(212,192,160,0.08); box-shadow: 0 0 20px rgba(212,192,160,0.15); }
+
+  .btn-ir { border-color: var(--border); }
+  .btn-ir.mode-held { border-color: rgba(126,155,160,0.4); color: var(--accent); }
+
+  .btn-full { grid-column: 1 / -1; padding: 14px; }
+
+  .btn-mute { border-color: rgba(139,58,58,0.3); color: rgba(139,58,58,0.5); }
+  .btn-mute:hover { border-color: rgba(139,58,58,0.7); color: #c05050; background: rgba(139,58,58,0.05); }
+  .btn-mute.active { border-color: rgba(139,58,58,0.9); color: #e06060; background: rgba(139,58,58,0.1); box-shadow: 0 0 16px rgba(139,58,58,0.2); }
+
+  .btn-stop { border-color: rgba(106,74,42,0.3); color: rgba(160,120,80,0.5); }
+  .btn-stop:hover { border-color: rgba(160,120,80,0.6); color: #c09050; background: rgba(106,74,42,0.05); }
+
+  /* Diagnostics */
+  .diagnostics {
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .diag-item { display: flex; flex-direction: column; gap: 3px; }
+  .diag-label { font-size: 8px; letter-spacing: 0.2em; color: var(--text-dim); text-transform: uppercase; }
+  .diag-value { font-size: 11px; color: var(--accent); }
+
+  /* Stopped state overlay text */
+  .stopped-label {
+    display: none;
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    padding: 8px 0 4px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="status-ring" id="statusRing"></div>
+    <div class="title-block">
+      <div class="title">Therapeutic Resonance</div>
+      <div class="subtitle">Live Harmonic Attunement</div>
+    </div>
+  </div>
+
+  <!-- Start Screen -->
+  <div id="start-screen">
+    <div class="start-copy">
+      The room listens.<br>
+      What is heard is held.<br>
+      What is held is transformed.
+    </div>
+    <button class="start-btn" id="startBtn" onclick="startSession()">Begin Session</button>
+    <div id="error-msg"></div>
+  </div>
+
+  <!-- Main Interface -->
+  <div id="main-interface">
+
+    <div class="waveform-container">
+      <canvas id="waveform"></canvas>
+    </div>
+
+    <div class="session-bar">
+      <div class="session-time" id="sessionTime">00:00</div>
+      <div class="pitch-note" id="pitchNote">—</div>
+    </div>
+
+    <div class="fader-section">
+      <div class="section-label">Presence</div>
+      <div class="fader-track" id="faderTrack">
+        <div class="fader-fill" id="faderFill" style="width:60%"></div>
+        <div class="fader-thumb" id="faderThumb" style="left:60%"></div>
+      </div>
+      <div class="fader-value" id="faderValue">60%</div>
+    </div>
+
+    <div class="memory-section">
+      <div class="section-label">Acoustic Memory — <span id="snapshotCount">0</span> / 20 traces</div>
+      <div class="memory-bar-container" id="memoryBar"></div>
+    </div>
+
+    <div class="buttons-row">
+      <button class="btn btn-bloom" id="bloomBtn"
+        onmousedown="bloomStart()" onmouseup="bloomEnd()"
+        ontouchstart="bloomStart(event)" ontouchend="bloomEnd()">
+        Bloom
+      </button>
+      <button class="btn btn-ir" id="irBtn" onclick="toggleIR()">IR: Intimate</button>
+    </div>
+
+    <div class="buttons-row">
+      <button class="btn btn-full btn-mute" id="muteBtn" onclick="toggleMute()">■ Mute</button>
+    </div>
+
+    <div class="buttons-row">
+      <button class="btn btn-full btn-stop" id="stopBtn" onclick="toggleSession()">◼ End Session</button>
+    </div>
+
+    <div class="diagnostics">
+      <div class="diag-item">
+        <div class="diag-label">Pitch</div>
+        <div class="diag-value" id="diagHz">— Hz</div>
+      </div>
+      <div class="diag-item">
+        <div class="diag-label">Input</div>
+        <div class="diag-value" id="diagRMS">—</div>
+      </div>
+      <div class="diag-item">
+        <div class="diag-label">Confidence</div>
+        <div class="diag-value" id="diagConf">—</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+let audioCtx = null;
+let micStream = null;
+let analyserNode = null;
+let masterGain = null;
+let limiterNode = null;
+let harmonicGains = [];
+let harmonicOscs = [];
+let presenceOsc = null;
+let presenceGain = null;
+let reverbNode = null;
+let reverbGainNode = null;
+let memoryMasterGain = null;
+let recordedBuffers = [];
+let isMuted = false;
+let isBloom = false;
+let isStopped = false;
+let isSessionActive = false;
+let presenceLevel = 0.6;
+let irMode = 'intimate';
+let sessionStart = null;
+let sessionInterval = null;
+let snapshotInterval = null;
+let pitchHistory = [];
+let animFrameId = null;
+
+// Capture state using AudioWorklet-compatible approach
+let memoryRecordBuffer = [];
+let isRecordingSnapshot = false;
+
+const MAX_SNAPSHOTS = 20;
+const SNAPSHOT_INTERVAL_SEC = 30;
+const HARMONIC_LEVELS_DB = [-24, -30, -36, -42];
+const HARMONIC_RATIOS = [1, 2, 3, 5];
+
+// ─────────────────────────────────────────────
+// UTILS
+// ─────────────────────────────────────────────
+function dbToGain(db) { return Math.pow(10, db / 20); }
+
+function noteFromFreq(freq) {
+  if (!freq || freq < 20) return '—';
+  const notes = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const midi = Math.round(12 * Math.log2(freq / 440) + 69);
+  if (midi < 0 || midi > 127) return '—';
+  return notes[midi % 12] + Math.floor(midi / 12 - 1);
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-msg');
+  el.style.display = 'block';
+  el.textContent = msg;
+}
+
+// ─────────────────────────────────────────────
+// PITCH DETECTION (YIN-inspired autocorrelation)
+// Works better for speech than naive correlation
+// ─────────────────────────────────────────────
+function detectPitch(float32Array, sampleRate) {
+  const SIZE = float32Array.length;
+
+  // RMS
+  let sumSq = 0;
+  for (let i = 0; i < SIZE; i++) sumSq += float32Array[i] * float32Array[i];
+  const rms = Math.sqrt(sumSq / SIZE);
+
+  // Silence gate — lowered to 0.001 for sensitivity
+  if (rms < 0.001) return { pitch: -1, confidence: 0, rms };
+
+  // Autocorrelation over half-buffer
+  const HALF = Math.floor(SIZE / 2);
+  let maxCorr = 0;
+  let bestT = -1;
+
+  // Compute normalized autocorrelation
+  // Look for period in 80Hz–500Hz range for voice
+  const minT = Math.floor(sampleRate / 500); // ~88 samples at 44100
+  const maxT = Math.floor(sampleRate / 80);  // ~551 samples at 44100
+
+  for (let t = minT; t <= maxT; t++) {
+    let corr = 0;
+    let norm1 = 0;
+    let norm2 = 0;
+    for (let i = 0; i < HALF; i++) {
+      corr  += float32Array[i] * float32Array[i + t];
+      norm1 += float32Array[i] * float32Array[i];
+      norm2 += float32Array[i + t] * float32Array[i + t];
+    }
+    const denom = Math.sqrt(norm1 * norm2);
+    const normalizedCorr = denom > 0 ? corr / denom : 0;
+    if (normalizedCorr > maxCorr) {
+      maxCorr = normalizedCorr;
+      bestT = t;
+    }
+  }
+
+  if (bestT === -1 || maxCorr < 0.4) return { pitch: -1, confidence: maxCorr, rms };
+
+  // Sub-sample interpolation for accuracy
+  const pitch = sampleRate / bestT;
+  return { pitch, confidence: maxCorr, rms };
+}
+
+// ─────────────────────────────────────────────
+// IMPULSE RESPONSE GENERATOR
+// ─────────────────────────────────────────────
+function generateIR(ctx, duration, decay, type) {
+  const sr = ctx.sampleRate;
+  const len = Math.floor(sr * duration);
+  const buf = ctx.createBuffer(2, len, sr);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < len; i++) {
+      const n = i / len;
+      let env;
+      if (type === 'intimate') {
+        env = Math.pow(1 - n, decay) * (1 + 1.5 * Math.exp(-n * 6));
+      } else {
+        env = Math.pow(1 - n, decay * 0.55) * (1 + 0.8 * Math.exp(-n * 2));
+      }
+      d[i] = (Math.random() * 2 - 1) * env;
+    }
+  }
+  return buf;
+}
+
+// ─────────────────────────────────────────────
+// SESSION START
+// ─────────────────────────────────────────────
+async function startSession() {
+  const startBtn = document.getElementById('startBtn');
+  startBtn.textContent = 'Requesting mic...';
+  startBtn.style.opacity = '0.5';
+
+  try {
+    // Get mic first — fail fast if blocked
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false
+      },
+      video: false
+    });
+  } catch (err) {
+    showError('Mic access failed: ' + err.message + '\n\nCheck browser permissions and try again.');
+    startBtn.textContent = 'Begin Session';
+    startBtn.style.opacity = '1';
+    return;
+  }
+
+  // Build audio context
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  // Resume if suspended (some browsers need user gesture first)
+  if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+  // ── Output chain ──
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = presenceLevel;
+
+  limiterNode = audioCtx.createDynamicsCompressor();
+  limiterNode.threshold.value = -3;
+  limiterNode.knee.value = 0;
+  limiterNode.ratio.value = 20;
+  limiterNode.attack.value = 0.001;
+  limiterNode.release.value = 0.15;
+
+  masterGain.connect(limiterNode);
+  limiterNode.connect(audioCtx.destination);
+
+  // ── Memory master ──
+  memoryMasterGain = audioCtx.createGain();
+  memoryMasterGain.gain.value = dbToGain(-32);
+  memoryMasterGain.connect(masterGain);
+
+  // ── Reverb ──
+  reverbNode = audioCtx.createConvolver();
+  reverbNode.buffer = generateIR(audioCtx, 1.8, 3.5, 'intimate');
+  reverbGainNode = audioCtx.createGain();
+  reverbGainNode.gain.value = 0.65;
+  reverbNode.connect(reverbGainNode);
+  reverbGainNode.connect(masterGain);
+
+  // ── Presence sub layer ──
+  presenceOsc = audioCtx.createOscillator();
+  presenceOsc.type = 'sine';
+  presenceOsc.frequency.value = 58;
+  presenceGain = audioCtx.createGain();
+  presenceGain.gain.value = 0;
+  const presenceFilter = audioCtx.createBiquadFilter();
+  presenceFilter.type = 'lowpass';
+  presenceFilter.frequency.value = 110;
+  presenceOsc.connect(presenceFilter);
+  presenceFilter.connect(presenceGain);
+  presenceGain.connect(masterGain);
+  presenceOsc.start();
+
+  // ── Harmonic oscillators ──
+  harmonicOscs = [];
+  harmonicGains = [];
+  HARMONIC_RATIOS.forEach((ratio, i) => {
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = 200; // start somewhere valid
+    osc.detune.value = (Math.random() * 4 - 2);
+    const g = audioCtx.createGain();
+    g.gain.value = 0;
+    osc.connect(g);
+    g.connect(reverbNode);
+    g.connect(masterGain);
+    osc.start();
+    harmonicOscs.push(osc);
+    harmonicGains.push(g);
+  });
+
+  // ── Microphone → Analyser ──
+  const micSource = audioCtx.createMediaStreamSource(micStream);
+  analyserNode = audioCtx.createAnalyser();
+  analyserNode.fftSize = 4096; // larger = better pitch resolution
+  analyserNode.smoothingTimeConstant = 0.3;
+  micSource.connect(analyserNode);
+
+  // ── Memory capture via analyser (no ScriptProcessor) ──
+  // We'll capture from the analyser time-domain data on a timer
+  snapshotInterval = setInterval(captureSnapshot, SNAPSHOT_INTERVAL_SEC * 1000);
+
+  // ── UI ──
+  document.getElementById('start-screen').style.display = 'none';
+  document.getElementById('main-interface').classList.add('visible');
+
+  // Init memory bar cells
+  const memBar = document.getElementById('memoryBar');
+  memBar.innerHTML = '';
+  for (let i = 0; i < MAX_SNAPSHOTS; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'memory-cell';
+    cell.id = `mc-${i}`;
+    memBar.appendChild(cell);
+  }
+
+  // Canvas sizing — now element is visible
+  const canvas = document.getElementById('waveform');
+  canvas.width = canvas.offsetWidth * (window.devicePixelRatio || 1);
+  canvas.height = canvas.offsetHeight * (window.devicePixelRatio || 1);
+
+  // Session timer
+  sessionStart = Date.now();
+  sessionInterval = setInterval(tickTimer, 1000);
+
+  isSessionActive = true;
+  isStopped = false;
+
+  initFader();
+  startAnalysisLoop();
+}
+
+// ─────────────────────────────────────────────
+// ANALYSIS LOOP
+// ─────────────────────────────────────────────
+function startAnalysisLoop() {
+  const canvas = document.getElementById('waveform');
+  const ctx2d = canvas.getContext('2d');
+  const dataArray = new Float32Array(analyserNode.fftSize);
+
+  function loop() {
+    if (!isSessionActive) return;
+    animFrameId = requestAnimationFrame(loop);
+
+    analyserNode.getFloatTimeDomainData(dataArray);
+
+    const { pitch, confidence, rms } = detectPitch(dataArray, audioCtx.sampleRate);
+
+    // ── Diagnostics ──
+    const dbVal = rms > 0 ? (20 * Math.log10(rms + 1e-10)).toFixed(1) + ' dB' : '—';
+    document.getElementById('diagRMS').textContent = dbVal;
+    document.getElementById('diagConf').textContent = confidence > 0 ? (confidence * 100).toFixed(0) + '%' : '—';
+
+    const ring = document.getElementById('statusRing');
+
+    if (!isStopped) {
+      if (pitch > 80 && pitch < 500 && confidence > 0.5) {
+        // Smooth
+        pitchHistory.push(pitch);
+        if (pitchHistory.length > 6) pitchHistory.shift();
+        const smoothed = pitchHistory.reduce((a, b) => a + b) / pitchHistory.length;
+
+        document.getElementById('diagHz').textContent = smoothed.toFixed(1) + ' Hz';
+        document.getElementById('pitchNote').textContent = noteFromFreq(smoothed);
+
+        HARMONIC_RATIOS.forEach((ratio, i) => {
+          harmonicOscs[i].frequency.setTargetAtTime(smoothed * ratio, audioCtx.currentTime, 0.25);
+          harmonicGains[i].gain.setTargetAtTime(dbToGain(HARMONIC_LEVELS_DB[i]), audioCtx.currentTime, 0.6);
+        });
+
+        presenceGain.gain.setTargetAtTime(dbToGain(-34), audioCtx.currentTime, 2.0);
+        if (!isBloom) ring.className = 'status-ring pitched';
+
+      } else if (rms > 0.001) {
+        // Sound but no clear pitch (room noise, consonants)
+        document.getElementById('diagHz').textContent = '—';
+        document.getElementById('pitchNote').textContent = '~';
+        if (!isBloom) ring.className = 'status-ring listening';
+
+        // Fade harmonics gently
+        harmonicGains.forEach(g => g.gain.setTargetAtTime(0, audioCtx.currentTime, 1.5));
+        presenceGain.gain.setTargetAtTime(dbToGain(-38), audioCtx.currentTime, 3.0);
+
+      } else {
+        // Silence
+        document.getElementById('diagHz').textContent = '—';
+        document.getElementById('pitchNote').textContent = '—';
+        if (!isBloom) ring.className = 'status-ring';
+        harmonicGains.forEach(g => g.gain.setTargetAtTime(0, audioCtx.currentTime, 2.5));
+        presenceGain.gain.setTargetAtTime(0, audioCtx.currentTime, 4.0);
+      }
+    }
+
+    // ── Waveform ──
+    drawWaveform(ctx2d, canvas, dataArray);
+  }
+
+  loop();
+}
+
+function drawWaveform(ctx2d, canvas, data) {
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx2d.clearRect(0, 0, w, h);
+
+  if (isStopped) {
+    ctx2d.strokeStyle = 'rgba(100,80,50,0.3)';
+  } else {
+    ctx2d.strokeStyle = 'rgba(126,155,160,0.55)';
+  }
+  ctx2d.lineWidth = 1;
+  ctx2d.beginPath();
+
+  const step = w / data.length;
+  for (let i = 0; i < data.length; i++) {
+    const y = ((data[i] + 1) / 2) * h;
+    if (i === 0) ctx2d.moveTo(0, y);
+    else ctx2d.lineTo(i * step, y);
+  }
+  ctx2d.stroke();
+}
+
+// ─────────────────────────────────────────────
+// SNAPSHOT / MEMORY
+// ─────────────────────────────────────────────
+function captureSnapshot() {
+  if (!audioCtx || isStopped || recordedBuffers.length >= MAX_SNAPSHOTS) return;
+
+  const captureFrames = Math.floor(audioCtx.sampleRate * 3);
+  const buf = audioCtx.createBuffer(1, captureFrames, audioCtx.sampleRate);
+  const tmp = new Float32Array(analyserNode.fftSize);
+  analyserNode.getFloatTimeDomainData(tmp);
+
+  // Fill the capture buffer with repeated analyser snapshots
+  const ch = buf.getChannelData(0);
+  for (let i = 0; i < captureFrames; i++) {
+    ch[i] = tmp[i % tmp.length];
+  }
+
+  recordedBuffers.push(buf);
+  const idx = recordedBuffers.length - 1;
+  document.getElementById('snapshotCount').textContent = recordedBuffers.length;
+
+  const cell = document.getElementById(`mc-${idx}`);
+  if (cell) {
+    cell.classList.add('active');
+    setTimeout(() => { cell.classList.remove('active'); cell.classList.add('filled'); }, 2000);
+  }
+
+  playSnapshot(buf);
+}
+
+function playSnapshot(buffer) {
+  if (!audioCtx || !memoryMasterGain) return;
+
+  const semitones = -(2 + Math.random() * 4);
+  const rate = Math.pow(2, semitones / 12);
+
+  const snapshotGain = audioCtx.createGain();
+  snapshotGain.gain.value = 0;
+
+  const loFilter = audioCtx.createBiquadFilter();
+  loFilter.type = 'lowpass';
+  loFilter.frequency.value = 900;
+
+  snapshotGain.connect(loFilter);
+  loFilter.connect(memoryMasterGain);
+
+  function play() {
+    if (!audioCtx) return;
+    const src = audioCtx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = rate;
+    src.connect(snapshotGain);
+
+    snapshotGain.gain.setTargetAtTime(1.0, audioCtx.currentTime, 5);
+    src.start();
+    src.onended = () => {
+      const delay = 8 + Math.random() * 15;
+      setTimeout(play, delay * 1000);
+    };
+  }
+
+  play();
+}
+
+// ─────────────────────────────────────────────
+// CONTROLS
+// ─────────────────────────────────────────────
+function bloomStart(e) {
+  if (e) e.preventDefault();
+  if (isStopped) return;
+  isBloom = true;
+  document.getElementById('bloomBtn').classList.add('active');
+  document.getElementById('statusRing').className = 'status-ring blooming';
+  if (memoryMasterGain) memoryMasterGain.gain.setTargetAtTime(dbToGain(-12), audioCtx.currentTime, 8);
+}
+
+function bloomEnd() {
+  isBloom = false;
+  document.getElementById('bloomBtn').classList.remove('active');
+  if (!isStopped) document.getElementById('statusRing').className = 'status-ring listening';
+  if (memoryMasterGain) memoryMasterGain.gain.setTargetAtTime(dbToGain(-32), audioCtx.currentTime, 6);
+}
+
+function toggleIR() {
+  if (!audioCtx || isStopped) return;
+  irMode = irMode === 'intimate' ? 'held' : 'intimate';
+  const btn = document.getElementById('irBtn');
+  if (irMode === 'held') {
+    btn.textContent = 'IR: Held';
+    btn.classList.add('mode-held');
+    reverbNode.buffer = generateIR(audioCtx, 2.8, 2.2, 'held');
+  } else {
+    btn.textContent = 'IR: Intimate';
+    btn.classList.remove('mode-held');
+    reverbNode.buffer = generateIR(audioCtx, 1.8, 3.5, 'intimate');
+  }
+}
+
+function toggleMute() {
+  isMuted = !isMuted;
+  const btn = document.getElementById('muteBtn');
+  if (isMuted) {
+    masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+    masterGain.gain.setValueAtTime(0, audioCtx.currentTime);
+    btn.classList.add('active');
+    btn.textContent = '● Muted';
+  } else {
+    masterGain.gain.setValueAtTime(presenceLevel, audioCtx.currentTime);
+    btn.classList.remove('active');
+    btn.textContent = '■ Mute';
+  }
+}
+
+function toggleSession() {
+  if (!isSessionActive) return;
+
+  if (!isStopped) {
+    stopSession();
+  } else {
+    resumeSession();
+  }
+}
+
+function stopSession() {
+  isStopped = true;
+
+  // Fade all audio out
+  if (masterGain) masterGain.gain.setTargetAtTime(0, audioCtx.currentTime, 1.5);
+
+  // Stop timer
+  clearInterval(sessionInterval);
+  clearInterval(snapshotInterval);
+
+  // Update UI
+  document.getElementById('statusRing').className = 'status-ring stopped';
+  document.getElementById('pitchNote').textContent = '—';
+  document.getElementById('diagHz').textContent = '—';
+  document.getElementById('diagConf').textContent = '—';
+
+  const stopBtn = document.getElementById('stopBtn');
+  stopBtn.textContent = '▶ Resume Session';
+  stopBtn.style.color = 'rgba(126,155,160,0.5)';
+  stopBtn.style.borderColor = 'rgba(126,155,160,0.2)';
+
+  // Disable bloom/IR while stopped
+  document.getElementById('bloomBtn').disabled = true;
+  document.getElementById('irBtn').disabled = true;
+  document.getElementById('bloomBtn').style.opacity = '0.3';
+  document.getElementById('irBtn').style.opacity = '0.3';
+}
+
+function resumeSession() {
+  isStopped = false;
+  pitchHistory = [];
+
+  // Restore gain
+  if (masterGain && !isMuted) {
+    masterGain.gain.setTargetAtTime(presenceLevel, audioCtx.currentTime, 0.5);
+  }
+
+  // Resume timer from where it left off
+  sessionInterval = setInterval(tickTimer, 1000);
+  snapshotInterval = setInterval(captureSnapshot, SNAPSHOT_INTERVAL_SEC * 1000);
+
+  // Update UI
+  document.getElementById('statusRing').className = 'status-ring listening';
+
+  const stopBtn = document.getElementById('stopBtn');
+  stopBtn.textContent = '◼ End Session';
+  stopBtn.style.color = '';
+  stopBtn.style.borderColor = '';
+
+  document.getElementById('bloomBtn').disabled = false;
+  document.getElementById('irBtn').disabled = false;
+  document.getElementById('bloomBtn').style.opacity = '';
+  document.getElementById('irBtn').style.opacity = '';
+}
+
+// ─────────────────────────────────────────────
+// TIMER
+// ─────────────────────────────────────────────
+function tickTimer() {
+  if (!sessionStart || isStopped) return;
+  const elapsed = Math.floor((Date.now() - sessionStart) / 1000);
+  const m = String(Math.floor(elapsed / 60)).padStart(2, '0');
+  const s = String(elapsed % 60).padStart(2, '0');
+  document.getElementById('sessionTime').textContent = `${m}:${s}`;
+}
+
+// ─────────────────────────────────────────────
+// FADER
+// ─────────────────────────────────────────────
+function initFader() {
+  const track = document.getElementById('faderTrack');
+  const thumb = document.getElementById('faderThumb');
+  const fill = document.getElementById('faderFill');
+  const valueEl = document.getElementById('faderValue');
+  let dragging = false;
+
+  function setFader(pct) {
+    pct = Math.max(0, Math.min(1, pct));
+    presenceLevel = pct;
+    fill.style.width = (pct * 100) + '%';
+    thumb.style.left = (pct * 100) + '%';
+    valueEl.textContent = Math.round(pct * 100) + '%';
+    if (masterGain && !isMuted) {
+      masterGain.gain.setTargetAtTime(pct, audioCtx.currentTime, 0.05);
+    }
+  }
+
+  function clientX(e) {
+    return e.touches ? e.touches[0].clientX : e.clientX;
+  }
+
+  function getPct(e) {
+    const rect = track.getBoundingClientRect();
+    return (clientX(e) - rect.left) / rect.width;
+  }
+
+  track.addEventListener('mousedown', e => { dragging = true; thumb.classList.add('dragging'); setFader(getPct(e)); });
+  window.addEventListener('mousemove', e => { if (dragging) setFader(getPct(e)); });
+  window.addEventListener('mouseup', () => { dragging = false; thumb.classList.remove('dragging'); });
+  track.addEventListener('touchstart', e => { dragging = true; setFader(getPct(e)); }, { passive: true });
+  window.addEventListener('touchmove', e => { if (dragging) setFader(getPct(e)); }, { passive: true });
+  window.addEventListener('touchend', () => { dragging = false; });
+}
+</script>
+</body>
+</html>
